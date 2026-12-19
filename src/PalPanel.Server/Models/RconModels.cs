@@ -10,8 +10,14 @@ public class BroadcastRequest
     public string Message { get; set; } = string.Empty;
 }
 
+public class UnbanRequest
+{
+    public string? SteamId { get; set; }
+}
+
 public class KickBanRequest
 {
+    public string? Name { get; set; }
     public string SteamId { get; set; } = string.Empty;
     public string PlayerId { get; set; } = string.Empty;
     public string Message { get; set; } = string.Empty;

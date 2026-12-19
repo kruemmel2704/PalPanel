@@ -11,4 +11,7 @@ public interface IPalworldRestService
     Task<bool> KickPlayerAsync(string userId, string? message = null);
     Task<bool> BanPlayerAsync(string userId, string? message = null);
     Task<bool> StopServerAsync(int waitTimeSeconds = 10, string message = "Stopping server");
+    Task<bool> ForceStopAsync();
+    Task<bool> UnbanPlayerAsync(string userId);
+    Task<System.Text.Json.JsonElement?> GetSettingsAsync();
 }

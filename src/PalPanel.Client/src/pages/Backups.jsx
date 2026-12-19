@@ -72,8 +72,9 @@ export default function Backups() {
     if (!restoreModalBackup) return;
     try {
       setIsRestoring(true);
-      await backupsApi.restoreBackup(restoreModalBackup.id);
-      setNotification({ text: 'Welt-Stand erfolgreich wiederhergestellt!', type: 'success' });
+      const res = await backupsApi.restoreBackup(restoreModalBackup.id);
+      setNotification({ text: res?.message || 'Welt-Stand erfolgreich wiederhergestellt!', type: 'success' });
+      fetchBackups();
       setRestoreModalBackup(null);
       setTimeout(() => setNotification(null), 4000);
     } catch (err) {
@@ -350,7 +351,7 @@ export default function Backups() {
               fontSize: '0.85rem',
             }}
           >
-            ⚠️ <strong>Hinweis:</strong> Es wird empfohlen, den Palworld-Server vor dem Wiederherstellen zu stoppen! Vorhandene Weltdateien werden überschrieben.
+            ⚠️ <strong>Hinweis:</strong> Ein laufender Server wird automatisch gestoppt, der aktuelle Stand vorher gesichert („vor-wiederherstellung“) und der Server danach wieder gestartet.
           </div>
 
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '8px' }}>

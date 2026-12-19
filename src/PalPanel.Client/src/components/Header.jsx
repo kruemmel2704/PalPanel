@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import StatusBadge from './StatusBadge';
-import { RefreshCw, Bell, Shield, Server, Terminal, Save, Play, Square, RotateCcw } from 'lucide-react';
+import { RefreshCw, Bell, LogOut, Shield, Server, Terminal, Save, Play, Square, RotateCcw } from 'lucide-react';
 
 export default function Header({
   serverStatus,
@@ -9,6 +9,7 @@ export default function Header({
   isRefreshing,
   notifications,
   onClearNotifications,
+  onLogout,
 }) {
   const [time, setTime] = useState(new Date().toLocaleTimeString());
   const [showNotifications, setShowNotifications] = useState(false);
@@ -25,6 +26,7 @@ export default function Header({
     players: 'Verbundene Spieler & Verwaltung',
     console: 'Live RCON Konsole & Befehle',
     backups: 'Welt-Sicherungen (Backups)',
+    world: 'Welt-Einstellungen bearbeiten',
     settings: 'Server- & Linux-Konfiguration',
   };
 
@@ -81,6 +83,15 @@ export default function Header({
           style={{ cursor: 'pointer' }}
         >
           <RefreshCw size={16} className={isRefreshing ? 'animate-spin' : ''} />
+        </button>
+
+        <button
+          onClick={onLogout}
+          className="btn btn-secondary btn-icon"
+          title="Abmelden"
+          style={{ cursor: 'pointer' }}
+        >
+          <LogOut size={16} />
         </button>
 
         {/* Notifications Dropdown Toggle */}
@@ -162,7 +173,7 @@ export default function Header({
                         padding: '8px 10px',
                         background: 'rgba(255, 255, 255, 0.03)',
                         borderRadius: 'var(--radius-sm)',
-                        borderLeft: `3px solid ${n.type === 'warning' ? '#f59e0b' : '#06b6d4'}`,
+                        borderLeft: `3px solid ${n.type === 'warning' ? '#f59e0b' : n.type === 'error' ? '#f43f5e' : n.type === 'success' ? '#10b981' : '#06b6d4'}`,
                       }}
                     >
                       <div style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-primary)' }}>{n.title}</div>

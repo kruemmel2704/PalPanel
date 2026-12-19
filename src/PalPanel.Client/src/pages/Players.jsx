@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import Modal from '../components/Modal';
+import BanList from '../components/BanList';
 import {
   Users,
   Search,
@@ -16,6 +17,7 @@ import {
 import { playersApi, rconApi } from '../services/api';
 
 export default function Players({ players, serverStatus, onRefresh, isRefreshing }) {
+  const [banReload, setBanReload] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
   const [copiedId, setCopiedId] = useState(null);
 
@@ -54,12 +56,12 @@ export default function Players({ players, serverStatus, onRefresh, isRefreshing
     try {
       const targetId = selectedPlayer.steamId || selectedPlayer.playerId;
 
-      if (actionType === 'kick') {
-        await playersApi.kickPlayer(selectedPlayer.steamId, selectedPlayer.playerId, actionReason);
-        setActionMessage({ text: `Spieler ${selectedPlayer.name} wurde gekickt!`, type: 'success' });
-      } else if (actionType === 'ban') {
-        await playersApi.banPlayer(selectedPlayer.steamId, selectedPlayer.playerId, actionReason);
-        setActionMessage({ text: `Spieler ${selectedPlayer.name} wurde gebannt!`, type: 'success' });
+      if (actionType === 'kick' || actionType === 'ban') {
+        const fn = actionType === 'kick' ? playersApi.kickPlayer : playersApi.banPlayer;
+        const res = await fn(selectedPlayer.steamId, selectedPlayer.playerId, actionReason, selectedPlayer.name);
+        if (!res?.success) throw new Error(res?.message || 'Aktion fehlgeschlagen');
+        setActionMessage({ text: res.message, type: 'success' });
+        if (actionType === 'ban') setBanReload((n) => n + 1);
       } else if (actionType === 'message') {
         await rconApi.broadcast(`[Admin_an_${selectedPlayer.name}]:_${actionReason}`);
         setActionMessage({ text: `Nachricht an ${selectedPlayer.name} gesendet!`, type: 'success' });
@@ -375,6 +377,8 @@ export default function Players({ players, serverStatus, onRefresh, isRefreshing
           </div>
         )}
       </div>
+
+      <BanList reload={banReload} isOnline={isOnline} />
 
       {/* Action Modal (Kick, Ban, Message) */}
       <Modal

@@ -8,7 +8,7 @@ import {
   Server,
   Cpu,
   ShieldCheck,
-} from 'lucide-react';
+ Globe } from 'lucide-react';
 
 export default function Sidebar({ currentTab, setTab, serverStatus, config }) {
   const navItems = [
@@ -16,6 +16,7 @@ export default function Sidebar({ currentTab, setTab, serverStatus, config }) {
     { id: 'players', label: 'Spieler', icon: Users, badge: serverStatus?.playerCount },
     { id: 'console', label: 'RCON Konsole', icon: Terminal },
     { id: 'backups', label: 'Welt-Backups', icon: DatabaseBackup },
+    { id: 'world', label: 'Welt-Einstellungen', icon: Globe },
     { id: 'settings', label: 'Einstellungen', icon: Settings },
   ];
 

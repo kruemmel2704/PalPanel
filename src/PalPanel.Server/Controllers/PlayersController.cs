@@ -12,13 +12,16 @@ public class PlayersController : ControllerBase
     private readonly IPalworldRestService _restService;
     private readonly PalPanelConfig _config;
     private readonly ILogger<PlayersController> _logger;
+    private readonly BanStore _bans;
 
     public PlayersController(
         IPalworldRconService rconService,
         IPalworldRestService restService,
         PalPanelConfig config,
-        ILogger<PlayersController> logger)
+        ILogger<PlayersController> logger,
+        BanStore bans)
     {
+        _bans = bans;
         _rconService = rconService;
         _restService = restService;
         _config = config;
@@ -65,7 +68,7 @@ public class PlayersController : ControllerBase
             success = rconRes.Success;
         }
 
-        return Ok(new { success, message = success ? $"Player {targetId} kicked successfully." : "Failed to kick player." });
+        return Ok(new { success, message = success ? $"Spieler {(string.IsNullOrEmpty(request.Name) ? targetId : request.Name)} gekickt." : "Kicken fehlgeschlagen." });
     }
 
     [HttpPost("ban")]
@@ -91,6 +94,22 @@ public class PlayersController : ControllerBase
             success = rconRes.Success;
         }
 
-        return Ok(new { success, message = success ? $"Player {targetId} banned successfully." : "Failed to ban player." });
+        if (success) _bans.Add(targetId, request.Name ?? "", request.Message ?? "");
+        return Ok(new { success, message = success ? $"Spieler {(string.IsNullOrEmpty(request.Name) ? targetId : request.Name)} gebannt." : "Bannen fehlgeschlagen." });
+    }
+
+    [HttpGet("bans")]
+    public ActionResult<List<BanEntry>> GetBans() => Ok(_bans.GetAll());
+
+    [HttpPost("unban")]
+    public async Task<ActionResult> Unban([FromBody] UnbanRequest request)
+    {
+        var id = (request.SteamId ?? "").Trim();
+        if (!System.Text.RegularExpressions.Regex.IsMatch(id, @"^[A-Za-z0-9_:\-]{3,64}$"))
+            return BadRequest(new { success = false, message = "Ungültige ID (z. B. steam_7656…)." });
+        _logger.LogInformation("Unbanning player: {Id}", id);
+        var success = await _restService.UnbanPlayerAsync(id);
+        if (success) _bans.Remove(id);
+        return Ok(new { success, message = success ? $"{id} entbannt." : "Entbannen fehlgeschlagen (läuft der Server?)." });
     }
 }

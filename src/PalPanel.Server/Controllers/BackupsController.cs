@@ -36,7 +36,7 @@ public class BackupsController : ControllerBase
         var backup = await _backupService.CreateBackupAsync(request?.CustomName);
         if (backup == null)
         {
-            return StatusCode(500, new { message = "Failed to create backup." });
+            return StatusCode(500, new { message = "Sicherung fehlgeschlagen (Spielstand-Ordner vorhanden?)." });
         }
         return Ok(backup);
     }
@@ -56,12 +56,12 @@ public class BackupsController : ControllerBase
     public async Task<ActionResult> RestoreBackup(string id)
     {
         _logger.LogInformation("Restoring backup {Id}...", id);
-        var restored = await _backupService.RestoreBackupAsync(id);
-        if (!restored)
+        var (success, message) = await _backupService.RestoreBackupAsync(id);
+        if (!success)
         {
-            return BadRequest(new { message = "Failed to restore backup." });
+            return BadRequest(new { success = false, message });
         }
-        return Ok(new { success = true, message = "Backup restored successfully." });
+        return Ok(new { success = true, message });
     }
 
     [HttpGet("{id}/download")]
@@ -73,8 +73,6 @@ public class BackupsController : ControllerBase
             return NotFound(new { message = "Backup file not found." });
         }
 
-        var fileName = Path.GetFileName(path);
-        var fileBytes = System.IO.File.ReadAllBytes(path);
-        return File(fileBytes, "application/zip", fileName);
+        return PhysicalFile(path, "application/zip", Path.GetFileName(path), enableRangeProcessing: true);
     }
 }

@@ -13,17 +13,20 @@ public class LinuxServerProcessService : IPalworldServerService
     private readonly IPalworldRconService _rconService;
     private readonly IPalworldRestService _restService;
 
+    // Palworld-Binärdatei: früher PalServer-Linux-Test, heute PalServer-Linux-Shipping
+    private const string ProcessPattern = "PalServer-Linux-(Shipping|Test)";
+
     private static bool _simulatedRunning = false;
     private static DateTime _simulatedStartTime = DateTime.UtcNow;
 
     public LinuxServerProcessService(
         ILogger<LinuxServerProcessService> logger,
-        PalPanelConfig config,
+        ConfigStore configStore,
         IPalworldRconService rconService,
         IPalworldRestService restService)
     {
         _logger = logger;
-        _config = config;
+        _config = configStore.Config;
         _rconService = rconService;
         _restService = restService;
     }
@@ -31,6 +34,7 @@ public class LinuxServerProcessService : IPalworldServerService
     public async Task<ServerActionResult> StartServerAsync()
     {
         _logger.LogInformation("Starting Palworld server in mode: {Mode}", _config.ExecutionMode);
+        ExpectedStop.Clear();
 
         switch (_config.ExecutionMode)
         {
@@ -57,6 +61,7 @@ public class LinuxServerProcessService : IPalworldServerService
     public async Task<ServerActionResult> StopServerAsync()
     {
         _logger.LogInformation("Stopping Palworld server in mode: {Mode}", _config.ExecutionMode);
+        ExpectedStop.Mark(TimeSpan.FromMinutes(3));
 
         // 1. Try to save world first before stopping
         try
@@ -89,6 +94,7 @@ public class LinuxServerProcessService : IPalworldServerService
     public async Task<ServerActionResult> RestartServerAsync()
     {
         _logger.LogInformation("Restarting Palworld server in mode: {Mode}", _config.ExecutionMode);
+        ExpectedStop.Mark(TimeSpan.FromMinutes(3));
 
         // Try to broadcast and save world
         try
@@ -135,6 +141,7 @@ public class LinuxServerProcessService : IPalworldServerService
         // 1. Check if server is reachable via REST API or RCON first
         List<PlayerInfo>? players = null;
         bool isNetworkReachable = false;
+        int restPlayerCount = -1;
 
         if (_config.EnableRestApi)
         {
@@ -143,6 +150,15 @@ public class LinuxServerProcessService : IPalworldServerService
             {
                 isNetworkReachable = true;
                 status.ServerVersion = restInfo.ServerVersion;
+                status.ServerFps = restInfo.ServerFps;
+                status.InGameDays = restInfo.InGameDays;
+                status.ServerFpsAverage = restInfo.ServerFpsAverage;
+                status.ServerFrameTimeMs = restInfo.ServerFrameTimeMs;
+                status.BaseCampCount = restInfo.BaseCampCount;
+                status.ServerDescription = restInfo.ServerDescription;
+                status.WorldGuid = restInfo.WorldGuid;
+                if (restInfo.MaxPlayers > 0) status.MaxPlayers = restInfo.MaxPlayers;
+                restPlayerCount = restInfo.PlayerCount;
                 if (!string.IsNullOrEmpty(restInfo.ServerName))
                 {
                     status.ServerName = restInfo.ServerName;
@@ -184,7 +200,8 @@ public class LinuxServerProcessService : IPalworldServerService
             status.State = "Online";
             status.StatusMessage = "Server läuft";
             status.Players = players ?? new List<PlayerInfo>();
-            status.PlayerCount = status.Players.Count;
+            // Offizielle Zahl aus /v1/api/metrics bevorzugen, sonst Länge der Spielerliste
+            status.PlayerCount = restPlayerCount >= 0 ? Math.Max(restPlayerCount, status.Players.Count) : status.Players.Count;
 
             // Metrics
             var metrics = await GetMetricsAsync();
@@ -287,7 +304,8 @@ public class LinuxServerProcessService : IPalworldServerService
             {
                 if (_config.ExecutionMode == ServerExecutionMode.Systemd)
                 {
-                    var (stdout, stderr, _) = await RunBashCommandWithDetailsAsync($"journalctl -u {_config.SystemdServiceName} -n {lineCount} --no-pager");
+                    lineCount = Math.Clamp(lineCount, 1, 1000);
+                    var (stdout, stderr, _) = await ProcessRunner.RunAsync("journalctl", new[] { "-u", _config.SystemdServiceName, "-n", lineCount.ToString(), "--no-pager", "-o", "short-iso" });
                     if (!string.IsNullOrEmpty(stdout))
                     {
                         logs.AddRange(stdout.Split('\n').Select(x => x.Trim()).Where(x => !string.IsNullOrEmpty(x)));
@@ -301,9 +319,7 @@ public class LinuxServerProcessService : IPalworldServerService
             }
         }
 
-        logs.Add($"[{DateTime.UtcNow.AddMinutes(-10):HH:mm:ss}] [Server] Palworld Dedicated Server initialisiert");
-        logs.Add($"[{DateTime.UtcNow.AddMinutes(-9):HH:mm:ss}] [PalServer] RCON aktiv auf Port {_config.RconPort}");
-        logs.Add($"[{DateTime.UtcNow.AddMinutes(-5):HH:mm:ss}] [PalServer] REST API aktiv auf {_config.RestApiUrl}");
+        logs.Add("Keine Protokolle verfügbar (nur im Systemd-Modus über journalctl).");
 
         return logs;
     }
@@ -317,7 +333,7 @@ public class LinuxServerProcessService : IPalworldServerService
             case ServerExecutionMode.Systemd:
                 if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
                 {
-                    var (stdout, _, _) = await RunBashCommandWithDetailsAsync($"systemctl is-active {_config.SystemdServiceName}");
+                    var (stdout, _, _) = await ProcessRunner.RunAsync("systemctl", new[] { "is-active", _config.SystemdServiceName });
                     if (stdout.Trim() == "active") return true;
 
                     // Fallback to process check
@@ -335,11 +351,11 @@ public class LinuxServerProcessService : IPalworldServerService
                 return _simulatedRunning;
 
             case ServerExecutionMode.SSH:
-                var res = await ExecuteSshCommandAsync($"systemctl is-active {_config.SystemdServiceName} 2>/dev/null || pgrep -u {_config.SteamUser} -f PalServer-Linux-Test");
+                var res = await ExecuteSshCommandAsync($"systemctl is-active {_config.SystemdServiceName} 2>/dev/null || pgrep -u {_config.SteamUser} -f '{ProcessPattern}'");
                 return res.Trim() == "active" || Regex.IsMatch(res, @"\d+");
 
             case ServerExecutionMode.Docker:
-                var (dOut, _, _) = await RunBashCommandWithDetailsAsync($"docker inspect -f '{{{{.State.Running}}}}' {_config.DockerContainerName}");
+                var (dOut, _, _) = await ProcessRunner.RunAsync("docker", new[] { "inspect", "-f", "{{.State.Running}}", _config.DockerContainerName });
                 return dOut.Trim().Equals("true", StringComparison.OrdinalIgnoreCase);
 
             case ServerExecutionMode.Simulated:
@@ -355,7 +371,7 @@ public class LinuxServerProcessService : IPalworldServerService
             var pid = await GetPalServerProcessIdAsync();
             if (pid > 0)
             {
-                var (etime, _, _) = await RunBashCommandWithDetailsAsync($"ps -p {pid} -o etimes=");
+                var (etime, _, _) = await ProcessRunner.RunAsync("ps", new[] { "-p", pid.ToString(), "-o", "etimes=" });
                 if (int.TryParse(etime.Trim(), out int seconds))
                 {
                     return TimeSpan.FromSeconds(seconds);
@@ -375,7 +391,7 @@ public class LinuxServerProcessService : IPalworldServerService
     {
         try
         {
-            var (output, _, _) = await RunBashCommandWithDetailsAsync($"pgrep -u {_config.SteamUser} -f PalServer-Linux-Test || pgrep -f PalServer-Linux-Test");
+            var (output, _, _) = await ProcessRunner.RunAsync("pgrep", new[] { "-u", _config.SteamUser, "-f", ProcessPattern });
             var lines = output.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
             if (lines.Length > 0 && int.TryParse(lines[0].Trim(), out int pid))
             {
@@ -386,21 +402,32 @@ public class LinuxServerProcessService : IPalworldServerService
         return -1;
     }
 
-    private async Task<(double CpuPercent, double MemMb)> GetProcessCpuAndMemLinuxAsync(int pid)
+    // CPU-Last aus /proc: Differenz der Prozess-Ticks seit der letzten Messung (in % aller Kerne)
+    private static (int Pid, long Ticks, DateTime At) _lastCpuSample;
+
+    private Task<(double CpuPercent, double MemMb)> GetProcessCpuAndMemLinuxAsync(int pid)
     {
         try
         {
-            var (output, _, _) = await RunBashCommandWithDetailsAsync($"ps -p {pid} -o %cpu,rss --no-headers");
-            var parts = output.Trim().Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length >= 2)
+            var stat = File.ReadAllText($"/proc/{pid}/stat");
+            var fields = stat[(stat.LastIndexOf(')') + 2)..].Split(' ');
+            long ticks = long.Parse(fields[11]) + long.Parse(fields[12]); // utime + stime
+            long rssPages = long.Parse(fields[21]);
+            var now = DateTime.UtcNow;
+            double cpu = 0;
+            var last = _lastCpuSample;
+            if (last.Pid == pid && now > last.At)
             {
-                double cpu = double.TryParse(parts[0], out var c) ? c : 0;
-                double rssKb = double.TryParse(parts[1], out var m) ? m : 0;
-                return (cpu, Math.Round(rssKb / 1024.0, 1));
+                var secs = (now - last.At).TotalSeconds;
+                cpu = (ticks - last.Ticks) / 100.0 / secs / Environment.ProcessorCount * 100.0;
             }
+            _lastCpuSample = (pid, ticks, now);
+            return Task.FromResult((Math.Round(Math.Clamp(cpu, 0, 100), 1), Math.Round(rssPages * Environment.SystemPageSize / 1024.0 / 1024.0, 1)));
         }
-        catch { }
-        return (0, 0);
+        catch
+        {
+            return Task.FromResult((0d, 0d));
+        }
     }
 
     private async Task<ServerActionResult> ExecuteSystemctlCommandAsync(string action)
@@ -408,8 +435,7 @@ public class LinuxServerProcessService : IPalworldServerService
         if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
         {
             // Check if systemctl exists
-            var (whichOut, whichErr, whichExit) = await RunBashCommandWithDetailsAsync("which systemctl");
-            if (string.IsNullOrWhiteSpace(whichOut))
+            if (!File.Exists("/usr/bin/systemctl") && !File.Exists("/bin/systemctl"))
             {
                 return new ServerActionResult
                 {
@@ -420,18 +446,20 @@ public class LinuxServerProcessService : IPalworldServerService
             }
 
             string cmd = _config.UseSudoForSystemctl
-                ? $"sudo systemctl {action} {_config.SystemdServiceName}"
+                ? $"sudo -n systemctl {action} {_config.SystemdServiceName}"
                 : $"systemctl {action} {_config.SystemdServiceName}";
 
-            var (stdout, stderr, exitCode) = await RunBashCommandWithDetailsAsync(cmd);
+            var (stdout, stderr, exitCode) = _config.UseSudoForSystemctl
+                ? await ProcessRunner.RunAsync("sudo", new[] { "-n", "systemctl", action, _config.SystemdServiceName }, timeout: TimeSpan.FromSeconds(90))
+                : await ProcessRunner.RunAsync("systemctl", new[] { action, _config.SystemdServiceName }, timeout: TimeSpan.FromSeconds(90));
             _logger.LogInformation("systemctl {Action} executed (ExitCode {Code}): {Output} / {Error}", action, exitCode, stdout, stderr);
 
-            if (exitCode != 0 && !string.IsNullOrEmpty(stderr))
+            if (exitCode != 0)
             {
                 return new ServerActionResult
                 {
                     Success = false,
-                    Message = $"Fehler beim Ausführen von 'systemctl {action}': {stderr.Trim()}",
+                    Message = $"Fehler beim Ausführen von 'systemctl {action}': {(string.IsNullOrWhiteSpace(stderr) ? $"Exit-Code {exitCode}" : stderr.Trim())}",
                     Details = $"Befehl: {cmd}"
                 };
             }
@@ -465,8 +493,11 @@ public class LinuxServerProcessService : IPalworldServerService
                 };
             }
 
-            string cmd = $"su - {_config.SteamUser} -c 'cd \"{workDir}\" && \"{scriptPath}\" -port=8211 -players={_config.MaxPlayers} -useperfthreads -NoAsyncLoadingThread -UseMultithreadForDS > /dev/null 2>&1 &'";
-            var (stdout, stderr, exitCode) = await RunBashCommandWithDetailsAsync(cmd);
+            // Läuft das Panel als steam-Benutzer, wird der Server direkt (losgelöst per setsid) gestartet.
+            string cmd = $"setsid -f {scriptPath} -port=8211 -players={_config.MaxPlayers} -useperfthreads -NoAsyncLoadingThread -UseMultithreadForDS";
+            var (stdout, stderr, exitCode) = await ProcessRunner.RunAsync("setsid",
+                new[] { "-f", scriptPath, "-port=8211", $"-players={_config.MaxPlayers}", "-useperfthreads", "-NoAsyncLoadingThread", "-UseMultithreadForDS" },
+                workingDirectory: workDir);
 
             if (exitCode != 0 && !string.IsNullOrEmpty(stderr))
             {
@@ -495,7 +526,7 @@ public class LinuxServerProcessService : IPalworldServerService
     {
         if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
         {
-            var (stdout, stderr, _) = await RunBashCommandWithDetailsAsync($"pkill -u {_config.SteamUser} -f PalServer-Linux-Test || pkill -f PalServer-Linux-Test");
+            var (stdout, stderr, _) = await ProcessRunner.RunAsync("pkill", new[] { "-INT", "-u", _config.SteamUser, "-f", ProcessPattern });
             return new ServerActionResult
             {
                 Success = true,
@@ -551,7 +582,7 @@ public class LinuxServerProcessService : IPalworldServerService
 
     private async Task<ServerActionResult> ExecuteDockerCommandAsync(string dockerArgs)
     {
-        var (stdout, stderr, exitCode) = await RunBashCommandWithDetailsAsync($"docker {dockerArgs}");
+        var (stdout, stderr, exitCode) = await ProcessRunner.RunAsync("docker", dockerArgs.Split(' ', StringSplitOptions.RemoveEmptyEntries), timeout: TimeSpan.FromSeconds(90));
         bool success = exitCode == 0;
         return new ServerActionResult
         {
@@ -559,35 +590,6 @@ public class LinuxServerProcessService : IPalworldServerService
             Message = success ? $"Docker-Befehl erfolgreich: docker {dockerArgs}" : $"Docker-Fehler: {stderr}",
             Details = stdout
         };
-    }
-
-    private async Task<(string Stdout, string Stderr, int ExitCode)> RunBashCommandWithDetailsAsync(string command)
-    {
-        try
-        {
-            var psi = new ProcessStartInfo
-            {
-                FileName = "/bin/bash",
-                Arguments = $"-c \"{command.Replace("\"", "\\\"")}\"",
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                UseShellExecute = false,
-                CreateNoWindow = true
-            };
-
-            using var proc = Process.Start(psi);
-            if (proc == null) return (string.Empty, "Konnte bash-Prozess nicht starten", -1);
-
-            var stdout = await proc.StandardOutput.ReadToEndAsync();
-            var stderr = await proc.StandardError.ReadToEndAsync();
-            await proc.WaitForExitAsync();
-
-            return (stdout, stderr, proc.ExitCode);
-        }
-        catch (Exception ex)
-        {
-            return (string.Empty, ex.Message, -1);
-        }
     }
 
     private async Task<string> ExecuteSshCommandAsync(string command)
@@ -631,7 +633,7 @@ public class LinuxServerProcessService : IPalworldServerService
         else
         {
             diag.ProcessRunning = false;
-            diag.ProcessDetails = "Kein laufender 'PalServer-Linux-Test' Prozess auf Linux gefunden.";
+            diag.ProcessDetails = "Kein laufender PalServer-Linux-Prozess gefunden.";
         }
 
         // 2. Check REST API

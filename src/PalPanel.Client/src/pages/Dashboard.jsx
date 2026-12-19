@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import MetricCard from '../components/MetricCard';
 import StatusBadge from '../components/StatusBadge';
+import UpdateCard from '../components/UpdateCard';
+import ShutdownModal from '../components/ShutdownModal';
 import {
   Play,
   Square,
@@ -14,6 +16,7 @@ import {
   Radio,
   ExternalLink,
   ShieldAlert,
+  Power,
 } from 'lucide-react';
 import { serverApi, rconApi } from '../services/api';
 
@@ -29,6 +32,7 @@ export default function Dashboard({
   const [broadcastMessage, setBroadcastMessage] = useState('');
   const [broadcastStatus, setBroadcastStatus] = useState(null);
   const [actionFeedback, setActionFeedback] = useState(null); // { text, details, type }
+  const [shutdownOpen, setShutdownOpen] = useState(false);
 
   const handleStart = async () => {
     try {
@@ -205,7 +209,16 @@ export default function Dashboard({
           <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
             Linux Benutzer: <strong style={{ color: '#38bdf8' }}>{config?.steamUser || 'steam'}</strong> • Modus:{' '}
             <strong style={{ color: '#fbbf24' }}>{config?.executionMode || 'Systemd'}</strong> • Version:{' '}
-            <span style={{ color: 'var(--text-muted)' }}>{serverStatus?.serverVersion || 'v0.3.x'}</span>
+            <span style={{ color: 'var(--text-muted)' }}>{serverStatus?.serverVersion || 'unbekannt'}</span>
+            {isOnline && serverStatus?.serverFps > 0 && (
+              <>
+                {' • '}FPS: <strong style={{ color: serverStatus.serverFps < 30 ? '#f43f5e' : '#10b981' }}>{serverStatus.serverFps}</strong>
+                {serverStatus?.inGameDays > 0 && <> {' • '}Tag {serverStatus.inGameDays}</>}
+                {serverStatus?.serverFpsAverage > 0 && <> {' • '}Ø {serverStatus.serverFpsAverage} FPS</>}
+                {serverStatus?.serverFrameTimeMs > 0 && <> {' • '}{serverStatus.serverFrameTimeMs} ms/Frame</>}
+                {serverStatus?.baseCampCount >= 0 && <> {' • '}{serverStatus.baseCampCount} Basen</>}
+              </>
+            )}
           </p>
         </div>
 
@@ -234,6 +247,17 @@ export default function Dashboard({
               </button>
 
               <button
+                onClick={() => setShutdownOpen(true)}
+                disabled={isProcessing}
+                className="btn btn-secondary"
+                style={{ padding: '10px 18px' }}
+                title="Geordnet herunterfahren mit Countdown oder sofort stoppen"
+              >
+                <Power size={16} />
+                Herunterfahren …
+              </button>
+
+              <button
                 onClick={handleRestart}
                 disabled={isProcessing}
                 className="btn btn-warning"
@@ -256,6 +280,17 @@ export default function Dashboard({
           </button>
         </div>
       </div>
+
+      <UpdateCard />
+
+      <ShutdownModal
+        isOpen={shutdownOpen}
+        onClose={() => setShutdownOpen(false)}
+        onDone={(fb) => {
+          setActionFeedback(fb);
+          setTimeout(onRefresh, 2000);
+        }}
+      />
 
       {/* 4 Live Metrics Cards */}
       <div
