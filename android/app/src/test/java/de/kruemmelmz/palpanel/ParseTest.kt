@@ -1,0 +1,40 @@
+package de.kruemmelmz.palpanel
+
+import de.kruemmelmz.palpanel.data.BackupInfo
+import de.kruemmelmz.palpanel.data.Diagnostics
+import de.kruemmelmz.palpanel.data.ServerStatus
+import de.kruemmelmz.palpanel.data.UpdateState
+import kotlinx.serialization.json.Json
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Echte Antworten des Panels (aufgenommen am 2026-12-19) müssen sich einlesen lassen. */
+class ParseTest {
+    private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true; explicitNulls = false }
+    private fun res(n: String) = javaClass.classLoader!!.getResource(n)!!.readText()
+
+    @Test fun status() {
+        val s = json.decodeFromString<ServerStatus>(res("server_status.json"))
+        assertTrue(s.isOnline)
+        assertEquals(1, s.playerCount)
+        assertEquals("Lars", s.players.first().name)
+        assertTrue(s.serverFps > 0)
+    }
+
+    @Test fun backups() {
+        val b = json.decodeFromString<List<BackupInfo>>(res("backups.json"))
+        assertTrue(b.isNotEmpty())
+        assertTrue(b.all { it.id.startsWith("palworld_backup_") })
+    }
+
+    @Test fun update() {
+        val u = json.decodeFromString<UpdateState>(res("server_update.json"))
+        assertTrue(!u.installedBuildId.isNullOrBlank())
+    }
+
+    @Test fun diagnostics() {
+        val d = json.decodeFromString<Diagnostics>(res("server_diagnostics.json"))
+        assertTrue(d.restApiReachable)
+    }
+}

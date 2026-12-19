@@ -1,7 +1,6 @@
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.HttpOverrides;
 using PalPanel.Server.Hubs;
 using PalPanel.Server.Models;
 using PalPanel.Server.Services;
@@ -82,16 +81,6 @@ builder.Services.AddDataProtection()
     .PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(ConfigStore.DataDirectory, "keys")))
     .SetApplicationName("PalPanel");
 
-builder.Services.Configure<ForwardedHeadersOptions>(o =>
-{
-    o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
-    o.KnownNetworks.Clear();
-    o.KnownProxies.Clear();
-    var proxies = Environment.GetEnvironmentVariable("PALPANEL_TRUSTED_PROXIES");
-    foreach (var p in (proxies ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-        if (System.Net.IPAddress.TryParse(p, out var ip)) o.KnownProxies.Add(ip);
-});
-
 // Add Controllers & SignalR
 builder.Services.AddControllers(o =>
     {
@@ -118,7 +107,26 @@ if (!app.Services.GetRequiredService<AuthStore>().IsConfigured)
     app.Logger.LogWarning("Kein Panel-Passwort gesetzt – Anmeldung nicht möglich. Setzen mit: echo '<passwort>' | PalPanel.Server --set-password");
 }
 
-app.UseForwardedHeaders();
+// Hinter Cloudflare + NPM: nur Anfragen vom vertrauten Proxy (PALPANEL_TRUSTED_PROXIES) dürfen
+// Client-IP (CF-Connecting-IP, sonst X-Forwarded-For) und Protokoll (X-Forwarded-Proto) vorgeben.
+var trustedProxies = (Environment.GetEnvironmentVariable("PALPANEL_TRUSTED_PROXIES") ?? "")
+    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+    .Select(p => System.Net.IPAddress.TryParse(p, out var ip) ? ip : null).OfType<System.Net.IPAddress>().ToHashSet();
+app.Use(async (ctx, next) =>
+{
+    var remote = ctx.Connection.RemoteIpAddress;
+    if (remote != null && remote.IsIPv4MappedToIPv6) remote = remote.MapToIPv4();
+    if (remote != null && trustedProxies.Contains(remote))
+    {
+        var cf = ctx.Request.Headers["CF-Connecting-IP"].ToString();
+        var xff = ctx.Request.Headers["X-Forwarded-For"].ToString().Split(',').Select(x => x.Trim()).LastOrDefault(x => x.Length > 0);
+        if (System.Net.IPAddress.TryParse(cf, out var real) || System.Net.IPAddress.TryParse(xff, out real))
+            ctx.Connection.RemoteIpAddress = real;
+        var proto = ctx.Request.Headers["X-Forwarded-Proto"].ToString();
+        if (proto is "https" or "http") ctx.Request.Scheme = proto;
+    }
+    await next();
+});
 
 if (app.Environment.IsDevelopment())
 {
