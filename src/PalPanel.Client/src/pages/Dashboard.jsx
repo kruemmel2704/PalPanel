@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import MetricCard from '../components/MetricCard';
 import StatusBadge from '../components/StatusBadge';
+import UpdateCard from '../components/UpdateCard';
 import {
   Play,
   Square,
@@ -205,7 +206,13 @@ export default function Dashboard({
           <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
             Linux Benutzer: <strong style={{ color: '#38bdf8' }}>{config?.steamUser || 'steam'}</strong> • Modus:{' '}
             <strong style={{ color: '#fbbf24' }}>{config?.executionMode || 'Systemd'}</strong> • Version:{' '}
-            <span style={{ color: 'var(--text-muted)' }}>{serverStatus?.serverVersion || 'v0.3.x'}</span>
+            <span style={{ color: 'var(--text-muted)' }}>{serverStatus?.serverVersion || 'unbekannt'}</span>
+            {isOnline && serverStatus?.serverFps > 0 && (
+              <>
+                {' • '}FPS: <strong style={{ color: serverStatus.serverFps < 30 ? '#f43f5e' : '#10b981' }}>{serverStatus.serverFps}</strong>
+                {serverStatus?.inGameDays > 0 && <> {' • '}Tag {serverStatus.inGameDays}</>}
+              </>
+            )}
           </p>
         </div>
 
@@ -256,6 +263,8 @@ export default function Dashboard({
           </button>
         </div>
       </div>
+
+      <UpdateCard />
 
       {/* 4 Live Metrics Cards */}
       <div

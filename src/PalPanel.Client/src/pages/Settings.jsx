@@ -14,7 +14,7 @@ import {
   Check,
   XCircle,
 } from 'lucide-react';
-import { configApi, serverApi } from '../services/api';
+import { configApi, serverApi, authApi } from '../services/api';
 
 export default function Settings({ initialConfig, onConfigUpdated }) {
   const [formData, setFormData] = useState({
@@ -23,10 +23,14 @@ export default function Settings({ initialConfig, onConfigUpdated }) {
     steamUser: 'steam',
     systemdServiceName: 'palworld.service',
     useSudoForSystemctl: true,
-    serverExecutablePath: '/home/steam/steamcmd/palworld/PalServer.sh',
-    serverWorkingDirectory: '/home/steam/steamcmd/palworld',
-    saveDirectoryPath: '/home/steam/steamcmd/palworld/Pal/Saved/SaveGames',
-    backupDirectoryPath: './backups',
+    serverExecutablePath: '/home/steam/Steam/steamapps/common/PalServer/PalServer.sh',
+    serverWorkingDirectory: '/home/steam/Steam/steamapps/common/PalServer',
+    saveDirectoryPath: '/home/steam/Steam/steamapps/common/PalServer/Pal/Saved/SaveGames',
+    backupDirectoryPath: '/var/lib/palpanel/backups',
+    steamCmdPath: '/usr/games/steamcmd',
+    validateOnUpdate: false,
+    autoBackupIntervalHours: 6,
+    autoBackupKeep: 28,
     sshHost: '127.0.0.1',
     sshPort: 22,
     sshUsername: 'steam',
@@ -376,7 +380,7 @@ export default function Settings({ initialConfig, onConfigUpdated }) {
                     type="password"
                     name="sshPassword"
                     className="input-control"
-                    placeholder="••••••••"
+                    placeholder="leer = unverändert (Standard: AdminPassword aus PalWorldSettings.ini)"
                     value={formData.sshPassword}
                     onChange={handleChange}
                   />
@@ -427,6 +431,84 @@ export default function Settings({ initialConfig, onConfigUpdated }) {
               />
             </div>
 
+            <div style={{ gridColumn: '1 / -1' }}>
+              <label style={{ display: 'block', fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
+                Server-Installationsordner (auch Ziel für Updates)
+              </label>
+              <input
+                type="text"
+                name="serverWorkingDirectory"
+                className="input-control"
+                value={formData.serverWorkingDirectory}
+                onChange={handleChange}
+              />
+            </div>
+
+            <div style={{ gridColumn: '1 / -1' }}>
+              <label style={{ display: 'block', fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
+                Sicherungs-Ordner
+              </label>
+              <input
+                type="text"
+                name="backupDirectoryPath"
+                className="input-control"
+                value={formData.backupDirectoryPath}
+                onChange={handleChange}
+              />
+            </div>
+
+            <div>
+              <label style={{ display: 'block', fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
+                steamcmd-Pfad
+              </label>
+              <input
+                type="text"
+                name="steamCmdPath"
+                className="input-control"
+                value={formData.steamCmdPath}
+                onChange={handleChange}
+              />
+            </div>
+
+            <div>
+              <label style={{ display: 'block', fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
+                Automatische Sicherung alle … Stunden (0 = aus)
+              </label>
+              <input
+                type="number"
+                name="autoBackupIntervalHours"
+                className="input-control"
+                value={formData.autoBackupIntervalHours}
+                onChange={handleChange}
+              />
+            </div>
+
+            <div>
+              <label style={{ display: 'block', fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
+                Automatische Sicherungen aufbewahren (Anzahl)
+              </label>
+              <input
+                type="number"
+                name="autoBackupKeep"
+                className="input-control"
+                value={formData.autoBackupKeep}
+                onChange={handleChange}
+              />
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <input
+                type="checkbox"
+                id="validateOnUpdate"
+                name="validateOnUpdate"
+                checked={formData.validateOnUpdate}
+                onChange={handleChange}
+                style={{ width: '18px', height: '18px', accentColor: '#06b6d4', cursor: 'pointer' }}
+              />
+              <label htmlFor="validateOnUpdate" style={{ fontSize: '0.85rem', color: 'var(--text-primary)', cursor: 'pointer' }}>
+                Bei Updates alle Dateien prüfen (validate, dauert länger)
+              </label>
+            </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
               <input
                 type="checkbox"
@@ -501,7 +583,7 @@ export default function Settings({ initialConfig, onConfigUpdated }) {
                 type="password"
                 name="rconPassword"
                 className="input-control"
-                placeholder="••••••••"
+                placeholder="leer = unverändert (Standard: AdminPassword aus PalWorldSettings.ini)"
                 value={formData.rconPassword}
                 onChange={handleChange}
               />
@@ -553,7 +635,7 @@ export default function Settings({ initialConfig, onConfigUpdated }) {
                 type="password"
                 name="restApiPassword"
                 className="input-control"
-                placeholder="••••••••"
+                placeholder="leer = unverändert (Standard: AdminPassword aus PalWorldSettings.ini)"
                 value={formData.restApiPassword}
                 onChange={handleChange}
               />
@@ -574,6 +656,55 @@ export default function Settings({ initialConfig, onConfigUpdated }) {
           </button>
         </div>
       </form>
+
+      <PasswordChange />
     </div>
+  );
+}
+
+function PasswordChange() {
+  const [current, setCurrent] = useState('');
+  const [next, setNext] = useState('');
+  const [repeat, setRepeat] = useState('');
+  const [status, setStatus] = useState(null);
+
+  const submit = async (e) => {
+    e.preventDefault();
+    if (next !== repeat) {
+      setStatus({ type: 'error', text: 'Die neuen Passwörter stimmen nicht überein.' });
+      return;
+    }
+    try {
+      const res = await authApi.changePassword(current, next);
+      setStatus({ type: 'success', text: res.message || 'Passwort geändert.' });
+      setCurrent('');
+      setNext('');
+      setRepeat('');
+    } catch (err) {
+      setStatus({ type: 'error', text: err.message });
+    }
+  };
+
+  return (
+    <form onSubmit={submit} className="glass-panel" style={{ padding: '24px', marginBottom: '40px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '20px', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '12px' }}>
+        <Key size={20} color="#06b6d4" />
+        <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-primary)' }}>Panel-Passwort ändern</h3>
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '18px', alignItems: 'end' }}>
+        <input type="password" className="input-control" placeholder="Aktuelles Passwort" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />
+        <input type="password" className="input-control" placeholder="Neues Passwort (min. 10 Zeichen)" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} />
+        <input type="password" className="input-control" placeholder="Neues Passwort wiederholen" autoComplete="new-password" value={repeat} onChange={(e) => setRepeat(e.target.value)} />
+        <button type="submit" className="btn btn-primary" disabled={!current || !next}>
+          <Key size={16} />
+          Ändern
+        </button>
+      </div>
+      {status && (
+        <div style={{ marginTop: '12px', fontSize: '0.85rem', color: status.type === 'error' ? 'var(--accent-rose)' : 'var(--accent-emerald)' }}>
+          {status.text}
+        </div>
+      )}
+    </form>
   );
 }

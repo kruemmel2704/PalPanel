@@ -55,8 +55,8 @@ public class ServerMonitorWorker : BackgroundService
                     if (!string.IsNullOrEmpty(player.SteamId) && !_previousPlayerSteamIds.Contains(player.SteamId) && _wasOnline)
                     {
                         await _hubContext.Clients.All.ReceiveNotification(
-                            "Player Joined",
-                            $"{player.Name} joined the Palworld server.",
+                            "Spieler beigetreten",
+                            $"{player.Name} ist dem Server beigetreten.",
                             "info"
                         );
                     }
@@ -69,8 +69,8 @@ public class ServerMonitorWorker : BackgroundService
                     if (leftIds.Any())
                     {
                         await _hubContext.Clients.All.ReceiveNotification(
-                            "Player Left",
-                            $"A player disconnected from the server.",
+                            "Spieler gegangen",
+                            "Ein Spieler hat den Server verlassen.",
                             "default"
                         );
                     }
@@ -83,14 +83,29 @@ public class ServerMonitorWorker : BackgroundService
                 }
 
                 // Auto-Restart logic if crashed
-                if (_config.AutoRestartOnCrash && _wasOnline && !status.IsOnline)
+                if (_config.AutoRestartOnCrash && _wasOnline && !status.IsOnline
+                    && !_serviceProvider.GetRequiredService<ServerUpdateService>().GetState().Running)
                 {
                     _logger.LogWarning("Palworld server appears to have crashed! Triggering auto-restart...");
-                    await _hubContext.Clients.All.ReceiveNotification("Crash Detected", "Server stopped unexpectedly. Auto-restarting...", "warning");
+                    await _hubContext.Clients.All.ReceiveNotification("Absturz erkannt", "Server unerwartet beendet – starte neu …", "warning");
                     await serverService.StartServerAsync();
                 }
 
                 _wasOnline = status.IsOnline;
+
+                // Automatische Sicherung, solange der Server läuft
+                if (status.IsOnline && _config.AutoBackupIntervalHours > 0)
+                {
+                    var backups = _serviceProvider.GetRequiredService<IBackupManagerService>();
+                    var last = backups.GetLastAutoBackupUtc();
+                    if (last == null || DateTime.UtcNow - last.Value >= TimeSpan.FromHours(_config.AutoBackupIntervalHours))
+                    {
+                        _logger.LogInformation("Erstelle automatische Sicherung");
+                        var b = await backups.CreateAutoBackupAsync();
+                        if (b != null)
+                            await _hubContext.Clients.All.ReceiveNotification("Sicherung", $"Automatische Sicherung erstellt ({b.SizeFormatted}).", "success");
+                    }
+                }
             }
             catch (Exception ex)
             {

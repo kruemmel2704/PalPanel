@@ -4,15 +4,21 @@ async function request(endpoint, options = {}) {
   const url = `${API_BASE}${endpoint}`;
   const defaultHeaders = {
     'Content-Type': 'application/json',
+    'X-PalPanel': '1',
   };
 
   const response = await fetch(url, {
+    credentials: 'same-origin',
     ...options,
     headers: {
       ...defaultHeaders,
       ...options.headers,
     },
   });
+
+  if (response.status === 401 && !endpoint.startsWith('/auth/')) {
+    window.dispatchEvent(new Event('palpanel:unauthorized'));
+  }
 
   if (!response.ok) {
     let errorMsg = `HTTP Error ${response.status}`;
@@ -44,6 +50,20 @@ export const serverApi = {
   restartServer: () => request('/server/restart', { method: 'POST' }),
   getLogs: (lines = 50) => request(`/server/logs?lines=${lines}`),
   getDiagnostics: () => request('/server/diagnostics'),
+  getUpdateState: () => request('/server/update'),
+  startUpdate: () => request('/server/update', { method: 'POST' }),
+};
+
+export const authApi = {
+  me: () => request('/auth/me'),
+  login: (password) =>
+    request('/auth/login', { method: 'POST', body: JSON.stringify({ password }) }),
+  logout: () => request('/auth/logout', { method: 'POST' }),
+  changePassword: (currentPassword, newPassword) =>
+    request('/auth/password', {
+      method: 'POST',
+      body: JSON.stringify({ currentPassword, newPassword }),
+    }),
 };
 
 export const playersApi = {

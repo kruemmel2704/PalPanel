@@ -6,10 +6,35 @@ import Players from './pages/Players';
 import Console from './pages/Console';
 import Backups from './pages/Backups';
 import Settings from './pages/Settings';
-import { serverApi, playersApi, configApi } from './services/api';
+import Login from './pages/Login';
+import { serverApi, playersApi, configApi, authApi } from './services/api';
 import { signalRService } from './services/signalr';
 
 export default function App() {
+  const [auth, setAuth] = useState(null); // { authenticated, configured }
+
+  const checkAuth = useCallback(async () => {
+    try {
+      setAuth(await authApi.me());
+    } catch {
+      setAuth({ authenticated: false, configured: true });
+    }
+  }, []);
+
+  useEffect(() => {
+    checkAuth();
+    const onUnauthorized = () => setAuth((a) => ({ configured: true, ...a, authenticated: false }));
+    window.addEventListener('palpanel:unauthorized', onUnauthorized);
+    return () => window.removeEventListener('palpanel:unauthorized', onUnauthorized);
+  }, [checkAuth]);
+
+  if (auth === null) return null;
+  if (!auth.authenticated) return <Login configured={auth.configured} onLoggedIn={checkAuth} />;
+
+  return <Panel onLogout={async () => { try { await authApi.logout(); } catch {} checkAuth(); }} />;
+}
+
+function Panel({ onLogout }) {
   const [currentTab, setTab] = useState('dashboard');
   const [serverStatus, setServerStatus] = useState(null);
   const [metrics, setMetrics] = useState(null);
@@ -93,6 +118,7 @@ export default function App() {
           isRefreshing={isRefreshing}
           notifications={notifications}
           onClearNotifications={handleClearNotifications}
+          onLogout={onLogout}
         />
 
         <main style={{ flex: 1 }}>

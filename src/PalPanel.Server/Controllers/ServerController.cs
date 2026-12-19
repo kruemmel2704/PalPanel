@@ -10,11 +10,24 @@ public class ServerController : ControllerBase
 {
     private readonly IPalworldServerService _serverService;
     private readonly ILogger<ServerController> _logger;
+    private readonly ServerUpdateService _updateService;
 
-    public ServerController(IPalworldServerService serverService, ILogger<ServerController> logger)
+    public ServerController(IPalworldServerService serverService, ILogger<ServerController> logger, ServerUpdateService updateService)
     {
         _serverService = serverService;
         _logger = logger;
+        _updateService = updateService;
+    }
+
+    [HttpGet("update")]
+    public ActionResult<UpdateState> GetUpdateState() => Ok(_updateService.GetState());
+
+    [HttpPost("update")]
+    public ActionResult StartUpdate()
+    {
+        _logger.LogInformation("API requested server update");
+        var ok = _updateService.TryStart(out var message);
+        return ok ? Ok(new { success = true, message }) : Conflict(new { success = false, message });
     }
 
     [HttpGet("status")]

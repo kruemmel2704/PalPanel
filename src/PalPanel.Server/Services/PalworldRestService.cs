@@ -60,23 +60,19 @@ public class PalworldRestService : IPalworldRestService
             {
                 foreach (var p in playersElement.EnumerateArray())
                 {
-                    var name = p.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "";
-                    var playerId = p.TryGetProperty("playerId", out var pid) ? pid.GetString() ?? "" : "";
-                    var steamId = p.TryGetProperty("userId", out var sid) ? sid.GetString() ?? "" : "";
-                    var ip = p.TryGetProperty("ip", out var ipVal) ? ipVal.GetString() ?? "Online" : "Online";
-                    var ping = p.TryGetProperty("ping", out var pingVal) ? pingVal.GetInt32() : 0;
-                    var level = p.TryGetProperty("level", out var lvl) ? lvl.GetInt32() : 1;
-                    var locX = p.TryGetProperty("location_x", out var lx) ? lx.GetDouble() : 0;
-                    var locY = p.TryGetProperty("location_y", out var ly) ? ly.GetDouble() : 0;
-
+                    // Palworld liefert ping/Koordinaten als Kommazahl, level als Ganzzahl – robust lesen
+                    var locX = Num(p, "location_x");
+                    var locY = Num(p, "location_y");
                     playersList.Add(new PlayerInfo
                     {
-                        Name = name,
-                        PlayerId = playerId,
-                        SteamId = steamId,
-                        Ip = ip,
-                        Ping = ping,
-                        Level = level,
+                        Name = Str(p, "name"),
+                        AccountName = Str(p, "accountName"),
+                        PlayerId = Str(p, "playerId"),
+                        SteamId = Str(p, "userId"),
+                        Ip = Str(p, "ip"),
+                        Ping = (int)Math.Round(Num(p, "ping")),
+                        Level = Math.Max(1, (int)Num(p, "level")),
+                        BuildingCount = (int)Num(p, "building_count"),
                         Location = $"X: {locX:F0}, Y: {locY:F0}"
                     });
                 }
@@ -114,6 +110,7 @@ public class PalworldRestService : IPalworldRestService
 
             // Also try to query metrics for FPS & uptime
             long uptimeSeconds = 0;
+            int fps = 0, currentPlayers = -1, maxPlayers = 0, days = 0;
             try
             {
                 using var metricsReq = CreateRequest(HttpMethod.Get, "/v1/api/metrics");
@@ -122,10 +119,12 @@ public class PalworldRestService : IPalworldRestService
                 {
                     var mJson = await metricsResp.Content.ReadAsStringAsync();
                     using var mDoc = JsonDocument.Parse(mJson);
-                    if (mDoc.RootElement.TryGetProperty("uptime", out var upVal))
-                    {
-                        uptimeSeconds = upVal.GetInt64();
-                    }
+                    var m = mDoc.RootElement;
+                    uptimeSeconds = (long)Num(m, "uptime");
+                    fps = (int)Num(m, "serverfps");
+                    currentPlayers = m.TryGetProperty("currentplayernum", out _) ? (int)Num(m, "currentplayernum") : -1;
+                    maxPlayers = (int)Num(m, "maxplayernum");
+                    days = (int)Num(m, "days");
                 }
             }
             catch { }
@@ -136,7 +135,11 @@ public class PalworldRestService : IPalworldRestService
                 State = "Online",
                 ServerName = serverName,
                 ServerVersion = version,
-                UptimeSeconds = uptimeSeconds
+                UptimeSeconds = uptimeSeconds,
+                ServerFps = fps,
+                PlayerCount = currentPlayers,
+                MaxPlayers = maxPlayers,
+                InGameDays = days
             };
         }
         catch (Exception ex)
@@ -240,5 +243,19 @@ public class PalworldRestService : IPalworldRestService
             _logger.LogDebug("REST API Stop failed: {Message}", ex.Message);
             return false;
         }
+    }
+
+    private static string Str(JsonElement e, string name) =>
+        e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
+
+    private static double Num(JsonElement e, string name)
+    {
+        if (!e.TryGetProperty(name, out var v)) return 0;
+        return v.ValueKind switch
+        {
+            JsonValueKind.Number => v.GetDouble(),
+            JsonValueKind.String when double.TryParse(v.GetString(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var d) => d,
+            _ => 0
+        };
     }
 }

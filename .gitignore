@@ -1,0 +1,7 @@
+node_modules/
+dist/
+bin/
+obj/
+backups/
+*.zip
+src/PalPanel.Server/wwwroot/
