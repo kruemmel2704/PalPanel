@@ -4,6 +4,12 @@ package de.kruemmelmz.palpanel.ui
 val WORLD_LABELS: Map<String, String> = mapOf(
     "ServerName" to "Servername",
     "ServerDescription" to "Beschreibung",
+    "ServerPassword" to "Server-Passwort (Beitritt)",
+    "AdminPassword" to "Admin-Passwort",
+    "AllowConnectPlatform" to "Erlaubte Plattform",
+    "DenyTechnologyList" to "Gesperrte Technologien",
+    "AdditionalDropItemWhenPlayerKillingInPvPMode" to "Zusätzliche Beute bei PvP-Kill",
+    "bAdditionalDropItemWhenPlayerKillingInPvPMode" to "Zusätzliche Beute bei PvP-Kill (an/aus)",
     "ServerPlayerMaxNum" to "Max. Spieler",
     "CoopPlayerMaxNum" to "Max. Spieler (Koop)",
     "PublicPort" to "Spiel-Port",

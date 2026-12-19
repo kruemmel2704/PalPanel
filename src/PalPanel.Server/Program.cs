@@ -48,6 +48,7 @@ builder.Services.AddScoped<IPalworldServerService, LinuxServerProcessService>();
 builder.Services.AddSingleton<IBackupManagerService, BackupManagerService>();
 builder.Services.AddSingleton<ServerUpdateService>();
 builder.Services.AddSingleton<BanStore>();
+builder.Services.AddSingleton<WorldConfigService>();
 
 // Register Background Monitor
 builder.Services.AddHostedService<ServerMonitorWorker>();

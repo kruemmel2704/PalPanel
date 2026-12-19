@@ -2,6 +2,12 @@
 export const WORLD_LABELS = {
   ServerName: 'Servername',
   ServerDescription: 'Beschreibung',
+  ServerPassword: 'Server-Passwort (Beitritt)',
+  AdminPassword: 'Admin-Passwort',
+  AllowConnectPlatform: 'Erlaubte Plattform',
+  DenyTechnologyList: 'Gesperrte Technologien',
+  AdditionalDropItemWhenPlayerKillingInPvPMode: 'Zusätzliche Beute bei PvP-Kill',
+  bAdditionalDropItemWhenPlayerKillingInPvPMode: 'Zusätzliche Beute bei PvP-Kill (an/aus)',
   ServerPlayerMaxNum: 'Max. Spieler',
   CoopPlayerMaxNum: 'Max. Spieler (Koop)',
   PublicPort: 'Spiel-Port',

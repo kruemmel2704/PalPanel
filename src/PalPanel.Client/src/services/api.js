@@ -59,6 +59,9 @@ export const serverApi = {
 
 export const worldApi = {
   getSettings: () => request('/world/settings'),
+  getConfig: () => request('/world/config'),
+  saveConfig: (changes, announceSeconds = 10) =>
+    request('/world/config', { method: 'POST', body: JSON.stringify({ changes, announceSeconds }) }),
 };
 
 export const authApi = {

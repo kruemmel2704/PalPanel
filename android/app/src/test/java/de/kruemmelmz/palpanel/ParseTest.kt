@@ -2,6 +2,7 @@ package de.kruemmelmz.palpanel
 
 import de.kruemmelmz.palpanel.data.BackupInfo
 import de.kruemmelmz.palpanel.data.BanEntry
+import de.kruemmelmz.palpanel.data.WorldOption
 import kotlinx.serialization.json.JsonObject
 import de.kruemmelmz.palpanel.data.Diagnostics
 import de.kruemmelmz.palpanel.data.ServerStatus
@@ -53,5 +54,13 @@ class ParseTest {
     @Test fun diagnostics() {
         val d = json.decodeFromString<Diagnostics>(res("server_diagnostics.json"))
         assertTrue(d.restApiReachable)
+    }
+
+    @Test fun worldConfig() {
+        val w = json.decodeFromString<List<WorldOption>>(res("world_config.json"))
+        assertTrue(w.size > 100)
+        assertTrue(w.filter { it.secret }.all { it.value == null || it.value is kotlinx.serialization.json.JsonNull })
+        assertTrue(w.first { it.key == "AdminPassword" }.locked)
+        assertEquals("list", w.first { it.key == "CrossplayPlatforms" }.type)
     }
 }

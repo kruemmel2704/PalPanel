@@ -42,6 +42,17 @@ data class ServerStatus(
 )
 
 @Serializable
+data class WorldOption(
+    val key: String = "",
+    val type: String = "raw",
+    val value: kotlinx.serialization.json.JsonElement? = null,
+    val options: List<String>? = null,
+    val locked: Boolean = false,
+    val secret: Boolean = false,
+    val isSet: Boolean = true,
+)
+
+@Serializable
 data class BanEntry(
     val steamId: String = "",
     val name: String = "",

@@ -120,6 +120,15 @@ class PalPanelApi(private val settings: Settings) {
     /** Welt-Einstellungen (live vom Server, nur lesen). */
     suspend fun worldSettings(): JsonObject = json.parseToJsonElement(call("GET", "/api/world/settings")).jsonObject
 
+    /** Einstellungen aus PalWorldSettings.ini (bearbeitbar). */
+    suspend fun worldConfig(): List<WorldOption> = get("/api/world/config")
+
+    /** Änderungen übernehmen; ein laufender Server wird dafür neu gestartet. */
+    suspend fun saveWorldConfig(changes: JsonObject, announceSeconds: Int): ActionResult = post(
+        "/api/world/config",
+        buildJsonObject { put("changes", changes); put("announceSeconds", announceSeconds) }.toString()
+    )
+
     // --- Spieler & RCON
     suspend fun kick(p: PlayerInfo, message: String): ActionResult =
         post("/api/players/kick", kickBody(p, message))
