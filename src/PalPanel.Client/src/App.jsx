@@ -7,6 +7,7 @@ import Console from './pages/Console';
 import Backups from './pages/Backups';
 import Settings from './pages/Settings';
 import Login from './pages/Login';
+import World from './pages/World';
 import { serverApi, playersApi, configApi, authApi } from './services/api';
 import { signalRService } from './services/signalr';
 
@@ -145,6 +146,8 @@ function Panel({ onLogout }) {
           {currentTab === 'console' && <Console serverStatus={serverStatus} />}
 
           {currentTab === 'backups' && <Backups />}
+
+          {currentTab === 'world' && <World serverStatus={serverStatus} />}
 
           {currentTab === 'settings' && (
             <Settings initialConfig={config} onConfigUpdated={(cfg) => setConfig(cfg)} />

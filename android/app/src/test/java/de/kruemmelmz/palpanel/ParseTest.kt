@@ -1,6 +1,8 @@
 package de.kruemmelmz.palpanel
 
 import de.kruemmelmz.palpanel.data.BackupInfo
+import de.kruemmelmz.palpanel.data.BanEntry
+import kotlinx.serialization.json.JsonObject
 import de.kruemmelmz.palpanel.data.Diagnostics
 import de.kruemmelmz.palpanel.data.ServerStatus
 import de.kruemmelmz.palpanel.data.UpdateState
@@ -20,6 +22,21 @@ class ParseTest {
         assertEquals(1, s.playerCount)
         assertEquals("Lars", s.players.first().name)
         assertTrue(s.serverFps > 0)
+        assertTrue(s.serverFpsAverage > 0)
+        assertTrue(s.baseCampCount >= 0)
+        assertTrue(s.worldGuid.isNotBlank())
+    }
+
+    @Test fun bans() {
+        val b = json.decodeFromString<List<BanEntry>>(res("players_bans.json"))
+        assertEquals(2, b.size)
+        assertEquals("server", b[1].source)
+    }
+
+    @Test fun world() {
+        val w = json.parseToJsonElement(res("world_settings.json")) as JsonObject
+        assertTrue(w.size > 50)
+        assertTrue(w.keys.none { it.contains("password", ignoreCase = true) })
     }
 
     @Test fun backups() {

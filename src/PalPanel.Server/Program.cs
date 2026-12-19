@@ -47,6 +47,7 @@ builder.Services.AddSingleton<IPalworldRconService, PalworldRconService>();
 builder.Services.AddScoped<IPalworldServerService, LinuxServerProcessService>();
 builder.Services.AddSingleton<IBackupManagerService, BackupManagerService>();
 builder.Services.AddSingleton<ServerUpdateService>();
+builder.Services.AddSingleton<BanStore>();
 
 // Register Background Monitor
 builder.Services.AddHostedService<ServerMonitorWorker>();

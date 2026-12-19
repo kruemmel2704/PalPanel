@@ -34,6 +34,7 @@ public class LinuxServerProcessService : IPalworldServerService
     public async Task<ServerActionResult> StartServerAsync()
     {
         _logger.LogInformation("Starting Palworld server in mode: {Mode}", _config.ExecutionMode);
+        ExpectedStop.Clear();
 
         switch (_config.ExecutionMode)
         {
@@ -60,6 +61,7 @@ public class LinuxServerProcessService : IPalworldServerService
     public async Task<ServerActionResult> StopServerAsync()
     {
         _logger.LogInformation("Stopping Palworld server in mode: {Mode}", _config.ExecutionMode);
+        ExpectedStop.Mark(TimeSpan.FromMinutes(3));
 
         // 1. Try to save world first before stopping
         try
@@ -92,6 +94,7 @@ public class LinuxServerProcessService : IPalworldServerService
     public async Task<ServerActionResult> RestartServerAsync()
     {
         _logger.LogInformation("Restarting Palworld server in mode: {Mode}", _config.ExecutionMode);
+        ExpectedStop.Mark(TimeSpan.FromMinutes(3));
 
         // Try to broadcast and save world
         try
@@ -149,6 +152,11 @@ public class LinuxServerProcessService : IPalworldServerService
                 status.ServerVersion = restInfo.ServerVersion;
                 status.ServerFps = restInfo.ServerFps;
                 status.InGameDays = restInfo.InGameDays;
+                status.ServerFpsAverage = restInfo.ServerFpsAverage;
+                status.ServerFrameTimeMs = restInfo.ServerFrameTimeMs;
+                status.BaseCampCount = restInfo.BaseCampCount;
+                status.ServerDescription = restInfo.ServerDescription;
+                status.WorldGuid = restInfo.WorldGuid;
                 if (restInfo.MaxPlayers > 0) status.MaxPlayers = restInfo.MaxPlayers;
                 restPlayerCount = restInfo.PlayerCount;
                 if (!string.IsNullOrEmpty(restInfo.ServerName))

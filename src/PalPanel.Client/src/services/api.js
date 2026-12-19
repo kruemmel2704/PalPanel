@@ -52,6 +52,13 @@ export const serverApi = {
   getDiagnostics: () => request('/server/diagnostics'),
   getUpdateState: () => request('/server/update'),
   startUpdate: () => request('/server/update', { method: 'POST' }),
+  shutdown: (seconds, message) =>
+    request('/server/shutdown', { method: 'POST', body: JSON.stringify({ seconds, message }) }),
+  forceStop: () => request('/server/force-stop', { method: 'POST' }),
+};
+
+export const worldApi = {
+  getSettings: () => request('/world/settings'),
 };
 
 export const authApi = {
@@ -68,16 +75,18 @@ export const authApi = {
 
 export const playersApi = {
   getPlayers: () => request('/players'),
-  kickPlayer: (steamId, playerId, message) =>
+  kickPlayer: (steamId, playerId, message, name) =>
     request('/players/kick', {
       method: 'POST',
-      body: JSON.stringify({ steamId, playerId, message }),
+      body: JSON.stringify({ steamId, playerId, message, name }),
     }),
-  banPlayer: (steamId, playerId, message) =>
+  banPlayer: (steamId, playerId, message, name) =>
     request('/players/ban', {
       method: 'POST',
-      body: JSON.stringify({ steamId, playerId, message }),
+      body: JSON.stringify({ steamId, playerId, message, name }),
     }),
+  getBans: () => request('/players/bans'),
+  unban: (steamId) => request('/players/unban', { method: 'POST', body: JSON.stringify({ steamId }) }),
 };
 
 export const rconApi = {

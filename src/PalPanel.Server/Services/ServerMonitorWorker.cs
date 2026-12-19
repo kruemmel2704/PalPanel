@@ -84,6 +84,7 @@ public class ServerMonitorWorker : BackgroundService
 
                 // Auto-Restart logic if crashed
                 if (_config.AutoRestartOnCrash && _wasOnline && !status.IsOnline
+                    && !ExpectedStop.Active
                     && !_serviceProvider.GetRequiredService<ServerUpdateService>().GetState().Running)
                 {
                     _logger.LogWarning("Palworld server appears to have crashed! Triggering auto-restart...");

@@ -215,6 +215,7 @@ public class BackupManagerService : IBackupManagerService
             var server = scope.ServiceProvider.GetRequiredService<IPalworldServerService>();
 
             var wasOnline = (await server.GetStatusAsync()).IsOnline;
+            ExpectedStop.Mark(TimeSpan.FromMinutes(15));
             if (wasOnline)
             {
                 var stop = await server.StopServerAsync();

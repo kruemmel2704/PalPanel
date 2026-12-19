@@ -16,6 +16,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Group
@@ -94,7 +95,8 @@ private fun MainScaffold(vm: MainViewModel, snackbar: SnackbarHostState) {
     val current = backStack?.destination
     val status by vm.status.collectAsState()
     val busy by vm.busy.collectAsState()
-    val title = tabs.firstOrNull { t -> current?.hierarchy?.any { it.route == t.route } == true }?.title ?: "PalPanel"
+    val title = if (current?.route == "world") "Welt-Einstellungen"
+        else tabs.firstOrNull { t -> current?.hierarchy?.any { it.route == t.route } == true }?.title ?: "PalPanel"
 
     Scaffold(
         topBar = {
@@ -108,7 +110,9 @@ private fun MainScaffold(vm: MainViewModel, snackbar: SnackbarHostState) {
                     }
                 },
                 navigationIcon = {
-                    if (busy) CircularProgressIndicator(Modifier.padding(start = 16.dp).size(22.dp), strokeWidth = 2.dp)
+                    if (current?.route == "world") IconButton(onClick = { nav.popBackStack() }) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Zurück")
+                    } else if (busy) CircularProgressIndicator(Modifier.padding(start = 16.dp).size(22.dp), strokeWidth = 2.dp)
                     else StatusDot(status?.isOnline == true, Modifier.padding(start = 20.dp))
                 },
                 actions = {
@@ -143,7 +147,8 @@ private fun MainScaffold(vm: MainViewModel, snackbar: SnackbarHostState) {
             composable("players") { PlayersScreen(vm) }
             composable("console") { ConsoleScreen(vm) }
             composable("backups") { BackupsScreen(vm) }
-            composable("settings") { SettingsScreen(vm) }
+            composable("settings") { SettingsScreen(vm, onOpenWorld = { nav.navigate("world") }) }
+            composable("world") { WorldScreen(vm) }
         }
     }
 }

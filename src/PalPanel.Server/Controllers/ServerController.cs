@@ -11,9 +11,14 @@ public class ServerController : ControllerBase
     private readonly IPalworldServerService _serverService;
     private readonly ILogger<ServerController> _logger;
     private readonly ServerUpdateService _updateService;
+    private readonly IPalworldRestService _rest;
+    private readonly IPalworldRconService _rcon;
 
-    public ServerController(IPalworldServerService serverService, ILogger<ServerController> logger, ServerUpdateService updateService)
+    public ServerController(IPalworldServerService serverService, ILogger<ServerController> logger, ServerUpdateService updateService,
+        IPalworldRestService rest, IPalworldRconService rcon)
     {
+        _rest = rest;
+        _rcon = rcon;
         _serverService = serverService;
         _logger = logger;
         _updateService = updateService;
@@ -66,6 +71,35 @@ public class ServerController : ControllerBase
         _logger.LogInformation("API requested server restart");
         var result = await _serverService.RestartServerAsync();
         return Ok(result);
+    }
+
+    /// <summary>Geordnetes Herunterfahren: Spieler werden informiert, nach der Wartezeit speichert und beendet der Server.</summary>
+    [HttpPost("shutdown")]
+    public async Task<ActionResult> Shutdown([FromBody] ShutdownRequest request)
+    {
+        var seconds = Math.Clamp(request.Seconds, 0, 3600);
+        var message = string.IsNullOrWhiteSpace(request.Message) ? $"Server faehrt in {seconds} Sekunden herunter" : request.Message.Trim();
+        _logger.LogInformation("API requested shutdown in {Seconds}s", seconds);
+        ExpectedStop.Mark(TimeSpan.FromSeconds(seconds + 180));
+        var ok = await _rest.StopServerAsync(seconds, message);
+        if (!ok) ok = (await _rcon.ShutdownAsync(seconds, message.Replace(' ', '_'))).Success;
+        if (!ok) ExpectedStop.Clear();
+        return Ok(new { success = ok, message = ok ? $"Server fährt in {seconds} s herunter." : "Herunterfahren fehlgeschlagen." });
+    }
+
+    /// <summary>Sofortiger Stopp ohne Speichern – nur für hängende Server.</summary>
+    [HttpPost("force-stop")]
+    public async Task<ActionResult> ForceStop()
+    {
+        _logger.LogWarning("API requested FORCE stop");
+        ExpectedStop.Mark(TimeSpan.FromMinutes(3));
+        var ok = await _rest.ForceStopAsync();
+        if (!ok)
+        {
+            var r = await _serverService.StopServerAsync();
+            ok = r.Success;
+        }
+        return Ok(new { success = ok, message = ok ? "Server sofort beendet (ohne Speichern)." : "Sofort-Stopp fehlgeschlagen." });
     }
 
     [HttpGet("logs")]

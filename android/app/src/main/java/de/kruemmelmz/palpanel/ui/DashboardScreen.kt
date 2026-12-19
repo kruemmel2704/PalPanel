@@ -28,6 +28,9 @@ import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.WbSunny
+import androidx.compose.material.icons.filled.Timeline
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -127,6 +130,9 @@ fun DashboardScreen(vm: MainViewModel) {
                         OutlinedButton(onClick = { vm.run("Speichern") { vm.api.saveWorld().message } }, enabled = !busy && online) {
                             Icon(Icons.Filled.Save, null); Spacer(Modifier.width(6.dp)); Text("Welt speichern")
                         }
+                        if (online) OutlinedButton(onClick = { confirm = "shutdown" }, enabled = !busy) {
+                            Icon(Icons.Filled.PowerSettingsNew, null); Spacer(Modifier.width(6.dp)); Text("Herunterfahren …")
+                        }
                     }
                 }
             }
@@ -151,6 +157,13 @@ fun DashboardScreen(vm: MainViewModel) {
                 MetricCard("Server-FPS", "${st?.serverFps ?: 0}", Icons.Filled.Speed, Modifier.weight(1f),
                     accent = if ((st?.serverFps ?: 0) in 1..29) OfflineRed else OnlineGreen)
                 MetricCard("Ingame-Tag", "${st?.inGameDays ?: 0}", Icons.Filled.WbSunny, Modifier.weight(1f), accent = WarnAmber)
+            }
+            if (online) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                MetricCard("Ø Server-FPS", "%.1f".format(st?.serverFpsAverage ?: 0.0), Icons.Filled.Timeline, Modifier.weight(1f),
+                    subtitle = "%.1f ms pro Frame".format(st?.serverFrameTimeMs ?: 0.0),
+                    accent = if ((st?.serverFpsAverage ?: 60.0) < 30) OfflineRed else OnlineGreen)
+                MetricCard("Basen", if ((st?.baseCampCount ?: -1) >= 0) "${st?.baseCampCount}" else "–", Icons.Filled.Home,
+                    Modifier.weight(1f), subtitle = "auf dem Server")
             }
 
             // Nachricht an alle
@@ -194,6 +207,8 @@ fun DashboardScreen(vm: MainViewModel) {
             }
         }
     }
+
+    if (confirm == "shutdown") ShutdownDialog(vm) { confirm = null }
 
     when (confirm) {
         "stop" -> ConfirmDialog("Server stoppen?", "Die Welt wird vorher gespeichert. Alle Spieler werden getrennt.", "Stoppen",

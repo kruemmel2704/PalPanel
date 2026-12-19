@@ -26,6 +26,7 @@ export default function Header({
     players: 'Verbundene Spieler & Verwaltung',
     console: 'Live RCON Konsole & Befehle',
     backups: 'Welt-Sicherungen (Backups)',
+    world: 'Welt-Einstellungen (live vom Server)',
     settings: 'Server- & Linux-Konfiguration',
   };
 

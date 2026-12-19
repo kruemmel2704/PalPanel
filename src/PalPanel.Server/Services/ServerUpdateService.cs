@@ -136,6 +136,7 @@ public class ServerUpdateService
             var rcon = scope.ServiceProvider.GetRequiredService<IPalworldRconService>();
             var rest = scope.ServiceProvider.GetRequiredService<IPalworldRestService>();
 
+            ExpectedStop.Mark(TimeSpan.FromMinutes(60));
             var before = ReadInstalledBuild().BuildId;
             var wasOnline = (await server.GetStatusAsync()).IsOnline;
 

@@ -33,7 +33,21 @@ data class ServerStatus(
     val uptimeFormatted: String = "",
     val serverFps: Int = 0,
     val inGameDays: Int = 0,
+    val serverFpsAverage: Double = 0.0,
+    val serverFrameTimeMs: Double = 0.0,
+    val baseCampCount: Int = -1,
+    val serverDescription: String = "",
+    val worldGuid: String = "",
     val players: List<PlayerInfo> = emptyList(),
+)
+
+@Serializable
+data class BanEntry(
+    val steamId: String = "",
+    val name: String = "",
+    val reason: String = "",
+    val bannedAt: String? = null,
+    val source: String = "panel",
 )
 
 @Serializable

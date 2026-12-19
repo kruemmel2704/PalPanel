@@ -6,7 +6,6 @@ import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -39,10 +38,78 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import de.kruemmelmz.palpanel.data.BanEntry
 import de.kruemmelmz.palpanel.data.PlayerInfo
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveable
 
 @Composable
 fun PlayersScreen(vm: MainViewModel) {
+    var tab by rememberSaveable { mutableStateOf(0) }
+    Column(Modifier.fillMaxSize()) {
+        TabRow(selectedTabIndex = tab) {
+            Tab(tab == 0, { tab = 0 }, text = { Text("Online") })
+            Tab(tab == 1, { tab = 1 }, text = { Text("Gebannt") })
+        }
+        if (tab == 0) OnlinePlayers(vm) else BannedPlayers(vm)
+    }
+}
+
+@Composable
+private fun BannedPlayers(vm: MainViewModel) {
+    val s by vm.status.collectAsState()
+    val busy by vm.busy.collectAsState()
+    var bans by remember { mutableStateOf<List<BanEntry>>(emptyList()) }
+    var manual by rememberSaveable { mutableStateOf("") }
+    var confirm by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(busy) { if (!busy) runCatching { vm.api.bans() }.onSuccess { bans = it } }
+    val online = s?.isOnline == true
+
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (!online) item {
+            Text("Entbannen geht nur, solange der Server läuft.", color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall)
+        }
+        if (bans.isEmpty()) item { Text("Niemand gebannt.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        items(bans, key = { it.steamId }) { b ->
+            ElevatedCard(Modifier.fillMaxWidth()) {
+                ListItem(
+                    leadingContent = { Icon(Icons.Filled.Block, null, tint = MaterialTheme.colorScheme.error) },
+                    headlineContent = { Text(b.name.ifBlank { b.steamId }) },
+                    supportingContent = {
+                        Column {
+                            if (b.name.isNotBlank()) Text(b.steamId, style = MaterialTheme.typography.bodySmall)
+                            Text(if (b.source == "server") "aus banlist.txt des Servers" else "gebannt ${b.bannedAt?.take(16)?.replace('T', ' ') ?: ""} (UTC)",
+                                style = MaterialTheme.typography.bodySmall)
+                            if (b.reason.isNotBlank()) Text("Grund: ${b.reason}", style = MaterialTheme.typography.bodySmall)
+                        }
+                    },
+                    trailingContent = {
+                        TextButton(onClick = { confirm = b.steamId }, enabled = online && !busy) { Text("Entbannen") }
+                    },
+                )
+            }
+        }
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
+                OutlinedTextField(manual, { manual = it.trim() }, Modifier.weight(1f), singleLine = true,
+                    label = { Text("Steam-ID manuell entbannen") }, placeholder = { Text("steam_7656119…") })
+                TextButton(onClick = { confirm = manual }, enabled = online && !busy && manual.isNotBlank()) { Text("Entbannen") }
+            }
+        }
+    }
+    confirm?.let { id ->
+        ConfirmDialog("$id entbannen?", "Der Spieler kann danach wieder beitreten.", "Entbannen",
+            { vm.run("Entbannen") { vm.api.unban(id).message.also { if (id == manual) manual = "" } } }, { confirm = null })
+    }
+}
+
+@Composable
+private fun OnlinePlayers(vm: MainViewModel) {
     val s by vm.status.collectAsState()
     val players = s?.players.orEmpty().sortedBy { it.name.lowercase() }
     var action by remember { mutableStateOf<Pair<String, PlayerInfo>?>(null) }

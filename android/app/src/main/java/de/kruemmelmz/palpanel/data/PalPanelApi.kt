@@ -109,6 +109,17 @@ class PalPanelApi(private val settings: Settings) {
     suspend fun updateState(): UpdateState = get("/api/server/update")
     suspend fun startUpdate(): ActionResult = post("/api/server/update")
 
+    /** Geordnetes Herunterfahren mit Countdown-Nachricht an die Spieler. */
+    suspend fun shutdown(seconds: Int, message: String): ActionResult = post(
+        "/api/server/shutdown", buildJsonObject { put("seconds", seconds); put("message", message) }.toString()
+    )
+
+    /** Sofortiger Stopp ohne Speichern. */
+    suspend fun forceStop(): ActionResult = post("/api/server/force-stop")
+
+    /** Welt-Einstellungen (live vom Server, nur lesen). */
+    suspend fun worldSettings(): JsonObject = json.parseToJsonElement(call("GET", "/api/world/settings")).jsonObject
+
     // --- Spieler & RCON
     suspend fun kick(p: PlayerInfo, message: String): ActionResult =
         post("/api/players/kick", kickBody(p, message))
@@ -117,8 +128,13 @@ class PalPanelApi(private val settings: Settings) {
         post("/api/players/ban", kickBody(p, message))
 
     private fun kickBody(p: PlayerInfo, message: String) = buildJsonObject {
-        put("steamId", p.steamId); put("playerId", p.playerId); put("message", message)
+        put("steamId", p.steamId); put("playerId", p.playerId); put("message", message); put("name", p.name)
     }.toString()
+
+    suspend fun bans(): List<BanEntry> = get("/api/players/bans")
+
+    suspend fun unban(steamId: String): ActionResult =
+        post("/api/players/unban", buildJsonObject { put("steamId", steamId) }.toString())
 
     suspend fun rcon(command: String): RconResponse =
         post("/api/rcon/execute", buildJsonObject { put("command", command) }.toString())
