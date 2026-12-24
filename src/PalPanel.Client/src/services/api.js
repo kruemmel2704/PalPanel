@@ -57,6 +57,21 @@ export const serverApi = {
   forceStop: () => request('/server/force-stop', { method: 'POST' }),
 };
 
+export const mapApi = {
+  getConfig: () => request('/map/config'),
+  saveConfig: (cfg) => request('/map/config', { method: 'POST', body: JSON.stringify(cfg) }),
+  getTracks: (minutes = 30) => request(`/map/tracks?minutes=${minutes}`),
+  deleteImage: () => request('/map/image', { method: 'DELETE' }),
+  uploadImage: async (file) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    const res = await fetch('/api/map/image', { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'X-PalPanel': '1' } });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.message || `HTTP ${res.status}`);
+    return data;
+  },
+};
+
 export const worldApi = {
   getSettings: () => request('/world/settings'),
   getConfig: () => request('/world/config'),

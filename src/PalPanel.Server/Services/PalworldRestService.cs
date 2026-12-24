@@ -73,7 +73,11 @@ public class PalworldRestService : IPalworldRestService
                         Ping = (int)Math.Round(Num(p, "ping")),
                         Level = Math.Max(1, (int)Num(p, "level")),
                         BuildingCount = (int)Num(p, "building_count"),
-                        Location = $"X: {locX:F0}, Y: {locY:F0}"
+                        WorldX = locX,
+                        WorldY = locY,
+                        MapX = Math.Round(MapCoords.ToMapX(locY), 1),
+                        MapY = Math.Round(MapCoords.ToMapY(locX), 1),
+                        Location = $"{MapCoords.ToMapX(locY):F0}, {MapCoords.ToMapY(locX):F0}"
                     });
                 }
             }

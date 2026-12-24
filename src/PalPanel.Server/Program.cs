@@ -49,6 +49,7 @@ builder.Services.AddSingleton<IBackupManagerService, BackupManagerService>();
 builder.Services.AddSingleton<ServerUpdateService>();
 builder.Services.AddSingleton<BanStore>();
 builder.Services.AddSingleton<WorldConfigService>();
+builder.Services.AddSingleton<MapService>();
 
 // Register Background Monitor
 builder.Services.AddHostedService<ServerMonitorWorker>();
@@ -104,6 +105,7 @@ var app = builder.Build();
 
 // Gespeicherte Einstellungen laden, bevor Dienste darauf zugreifen
 app.Services.GetRequiredService<ConfigStore>();
+app.Services.GetRequiredService<MapService>();   // Kalibrierung der Karte sofort anwenden
 if (!app.Services.GetRequiredService<AuthStore>().IsConfigured)
 {
     app.Logger.LogWarning("Kein Panel-Passwort gesetzt – Anmeldung nicht möglich. Setzen mit: echo '<passwort>' | PalPanel.Server --set-password");

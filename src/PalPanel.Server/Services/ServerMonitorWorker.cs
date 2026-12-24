@@ -41,6 +41,9 @@ public class ServerMonitorWorker : BackgroundService
                 var metrics = await serverService.GetMetricsAsync();
                 metrics.PlayerCount = status.PlayerCount;
 
+                // Positionen für die Karte mitschreiben
+                _serviceProvider.GetRequiredService<MapService>().Record(status.Players);
+
                 // Broadcast Status & Metrics via SignalR
                 await _hubContext.Clients.All.ReceiveStatus(status);
                 await _hubContext.Clients.All.ReceivePlayers(status.Players);

@@ -8,6 +8,7 @@ import Backups from './pages/Backups';
 import Settings from './pages/Settings';
 import Login from './pages/Login';
 import World from './pages/World';
+import MapPage from './pages/MapPage';
 import { serverApi, playersApi, configApi, authApi } from './services/api';
 import { signalRService } from './services/signalr';
 
@@ -148,6 +149,8 @@ function Panel({ onLogout }) {
           {currentTab === 'backups' && <Backups />}
 
           {currentTab === 'world' && <World serverStatus={serverStatus} />}
+
+          {currentTab === 'map' && <MapPage players={players} serverStatus={serverStatus} />}
 
           {currentTab === 'settings' && (
             <Settings initialConfig={config} onConfigUpdated={(cfg) => setConfig(cfg)} />

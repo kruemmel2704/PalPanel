@@ -8,12 +8,13 @@ import {
   Server,
   Cpu,
   ShieldCheck,
- Globe } from 'lucide-react';
+ Globe, Map as MapIcon } from 'lucide-react';
 
 export default function Sidebar({ currentTab, setTab, serverStatus, config }) {
   const navItems = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { id: 'players', label: 'Spieler', icon: Users, badge: serverStatus?.playerCount },
+    { id: 'map', label: 'Live-Karte', icon: MapIcon },
     { id: 'console', label: 'RCON Konsole', icon: Terminal },
     { id: 'backups', label: 'Welt-Backups', icon: DatabaseBackup },
     { id: 'world', label: 'Welt-Einstellungen', icon: Globe },

@@ -27,6 +27,7 @@ export default function Header({
     console: 'Live RCON Konsole & Befehle',
     backups: 'Welt-Sicherungen (Backups)',
     world: 'Welt-Einstellungen bearbeiten',
+    map: 'Live-Karte der Spieler',
     settings: 'Server- & Linux-Konfiguration',
   };
 
