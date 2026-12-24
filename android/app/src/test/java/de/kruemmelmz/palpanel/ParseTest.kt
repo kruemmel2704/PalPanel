@@ -3,6 +3,9 @@ package de.kruemmelmz.palpanel
 import de.kruemmelmz.palpanel.data.BackupInfo
 import de.kruemmelmz.palpanel.data.BanEntry
 import de.kruemmelmz.palpanel.data.WorldOption
+import de.kruemmelmz.palpanel.data.MapSettings
+import de.kruemmelmz.palpanel.data.Track
+import de.kruemmelmz.palpanel.data.PlayerInfo
 import kotlinx.serialization.json.JsonObject
 import de.kruemmelmz.palpanel.data.Diagnostics
 import de.kruemmelmz.palpanel.data.ServerStatus
@@ -62,5 +65,15 @@ class ParseTest {
         assertTrue(w.filter { it.secret }.all { it.value == null || it.value is kotlinx.serialization.json.JsonNull })
         assertTrue(w.first { it.key == "AdminPassword" }.locked)
         assertEquals("list", w.first { it.key == "CrossplayPlatforms" }.type)
+    }
+
+    @Test fun map() {
+        val m = json.decodeFromString<MapSettings>(res("map_config.json"))
+        assertTrue(m.right > m.left && m.top > m.bottom)
+        assertTrue(!m.embedUrl.isNullOrBlank())
+        val t = json.decodeFromString<Map<String, Track>>(res("map_tracks.json"))
+        assertTrue(t.values.all { tr -> tr.points.all { it.size == 3 } })
+        val p = json.decodeFromString<List<PlayerInfo>>(res("players.json"))
+        assertTrue(p.all { it.worldX != 0.0 || it.worldY != 0.0 })
     }
 }

@@ -120,6 +120,20 @@ class PalPanelApi(private val settings: Settings) {
     /** Welt-Einstellungen (live vom Server, nur lesen). */
     suspend fun worldSettings(): JsonObject = json.parseToJsonElement(call("GET", "/api/world/settings")).jsonObject
 
+    suspend fun mapSettings(): MapSettings = get("/api/map/config")
+    suspend fun mapTracks(minutes: Int): Map<String, Track> = get("/api/map/tracks?minutes=$minutes")
+
+    /** Kartenbild als Bytes; null = keins hochgeladen. */
+    suspend fun mapImage(): ByteArray? = withContext(Dispatchers.IO) {
+        client.newCall(request("/api/map/image").get().build()).execute().use { resp ->
+            when {
+                resp.code == 404 -> null
+                !resp.isSuccessful -> throw ApiException("Kartenbild: HTTP ${resp.code}", resp.code)
+                else -> resp.body?.bytes()
+            }
+        }
+    }
+
     /** Einstellungen aus PalWorldSettings.ini (bearbeitbar). */
     suspend fun worldConfig(): List<WorldOption> = get("/api/world/config")
 

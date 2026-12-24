@@ -14,6 +14,34 @@ data class PlayerInfo(
     val level: Int = 1,
     val location: String = "",
     val buildingCount: Int = 0,
+    val worldX: Double = 0.0,
+    val worldY: Double = 0.0,
+    val mapX: Double = 0.0,
+    val mapY: Double = 0.0,
+)
+
+/** Karteneinstellungen des Panels (Ränder des Kartenbilds in Kartenkoordinaten, Einbettung). */
+@Serializable
+data class MapSettings(
+    val left: Double = -1000.0,
+    val right: Double = 1000.0,
+    val top: Double = 1000.0,
+    val bottom: Double = -1000.0,
+    val imageFile: String? = null,
+    val imageWidth: Int = 0,
+    val imageHeight: Int = 0,
+    val embedUrl: String? = null,
+    val embedCredit: String? = null,
+    val embedCreditUrl: String? = null,
+    val embedCenterMode: String = "X,Y",
+    val embedFollowZoom: Double = 3.0,
+)
+
+@Serializable
+data class Track(
+    val name: String = "",
+    /** [Zeit (Unix-s), Karte-X, Karte-Y] */
+    val points: List<List<Double>> = emptyList(),
 )
 
 @Serializable

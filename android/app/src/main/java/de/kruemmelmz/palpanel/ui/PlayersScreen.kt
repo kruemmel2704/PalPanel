@@ -52,9 +52,14 @@ fun PlayersScreen(vm: MainViewModel) {
     Column(Modifier.fillMaxSize()) {
         TabRow(selectedTabIndex = tab) {
             Tab(tab == 0, { tab = 0 }, text = { Text("Online") })
-            Tab(tab == 1, { tab = 1 }, text = { Text("Gebannt") })
+            Tab(tab == 1, { tab = 1 }, text = { Text("Karte") })
+            Tab(tab == 2, { tab = 2 }, text = { Text("Gebannt") })
         }
-        if (tab == 0) OnlinePlayers(vm) else BannedPlayers(vm)
+        when (tab) {
+            0 -> OnlinePlayers(vm)
+            1 -> MapScreen(vm)
+            else -> BannedPlayers(vm)
+        }
     }
 }
 
