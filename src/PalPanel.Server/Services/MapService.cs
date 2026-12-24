@@ -18,6 +18,10 @@ public class MapSettings
     public string? EmbedUrl { get; set; }
     public string? EmbedCredit { get; set; }
     public string? EmbedCreditUrl { get; set; }
+    /// <summary>Wie Spieler-Weltkoordinaten in den center-Parameter der Einbettung kommen: X,Y | Y,X | -X,Y | X,-Y | Y,-X | -Y,X</summary>
+    public string EmbedCenterMode { get; set; } = "X,Y";
+    /// <summary>Zoomstufe der Einbettung beim Verfolgen eines Spielers.</summary>
+    public double EmbedFollowZoom { get; set; } = 3;
     public string? ImageFile { get; set; }
     public int ImageWidth { get; set; }
     public int ImageHeight { get; set; }
@@ -92,6 +96,8 @@ public class MapService
             if (!string.IsNullOrWhiteSpace(u) && (!Uri.TryCreate(u, UriKind.Absolute, out var uri) || uri.Scheme != "https" || u.Length > 500))
                 e.Add("Einbettungs-Adressen müssen mit https:// beginnen.");
         if ((s.EmbedCredit ?? "").Length > 120) e.Add("Quellenangabe zu lang.");
+        if (!new[] { "X,Y", "Y,X", "-X,Y", "X,-Y", "Y,-X", "-Y,X" }.Contains(s.EmbedCenterMode ?? "")) e.Add("Ungültige Achsen-Zuordnung.");
+        if (!ok(s.EmbedFollowZoom) || s.EmbedFollowZoom < 0 || s.EmbedFollowZoom > 20) e.Add("Zoom 0–20.");
         if (e.Count > 0) return e;
         lock (_lock)
         {
@@ -100,6 +106,8 @@ public class MapService
             _settings.EmbedUrl = string.IsNullOrWhiteSpace(s.EmbedUrl) ? null : s.EmbedUrl.Trim();
             _settings.EmbedCredit = string.IsNullOrWhiteSpace(s.EmbedCredit) ? null : s.EmbedCredit.Trim();
             _settings.EmbedCreditUrl = string.IsNullOrWhiteSpace(s.EmbedCreditUrl) ? null : s.EmbedCreditUrl.Trim();
+            _settings.EmbedCenterMode = s.EmbedCenterMode;
+            _settings.EmbedFollowZoom = s.EmbedFollowZoom;
             Apply();
             Save();
         }

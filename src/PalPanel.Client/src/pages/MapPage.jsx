@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Map as MapIcon, Crosshair, Users, Upload, Trash2, Settings2, Save, Globe2 } from 'lucide-react';
 import MapView, { playerColor, playerKey } from '../components/MapView';
+import EmbedMap from '../components/EmbedMap';
 import { mapApi } from '../services/api';
 
 const TRACK_OPTIONS = [10, 30, 60, 180];
@@ -105,7 +106,7 @@ export default function MapPage({ players, serverStatus }) {
             <Globe2 size={14} /> Online-Karte
           </button>
         </div>
-        {mode === 'live' && <>
+        <>
         <button className={`btn btn-sm ${!focusKey ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setFocusKey(null)}>
           <Users size={14} /> Alle ({online.length})
         </button>
@@ -115,14 +116,13 @@ export default function MapPage({ players, serverStatus }) {
           </button>
         ))}
         <span style={{ flex: 1 }} />
-        <label style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', display: 'inline-flex', gap: 6, alignItems: 'center' }}>
+        {mode === 'live' && <label style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', display: 'inline-flex', gap: 6, alignItems: 'center' }}>
           Spur
           <select className="input-control" style={{ width: 100, padding: '5px 8px' }} value={minutes} onChange={(e) => setMinutes(Number(e.target.value))}>
             {TRACK_OPTIONS.map((m) => <option key={m} value={m}>{m < 60 ? `${m} min` : `${m / 60} h`}</option>)}
           </select>
-        </label>
-        </>}
-        {mode === 'embed' && <span style={{ flex: 1 }} />}
+        </label>}
+        </>
         <button className="btn btn-secondary btn-sm" onClick={() => setShowSetup((s) => !s)}><Settings2 size={14} /> Karte einrichten</button>
       </div>
 
@@ -165,24 +165,33 @@ export default function MapPage({ players, serverStatus }) {
               </label>
             ))}
           </div>
+          <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+              Achsen-Zuordnung (Zentrieren)
+              <select className="input-control" style={{ padding: '6px 10px', width: 140 }} value={form?.embedCenterMode || 'X,Y'} onChange={(e) => setForm((f) => ({ ...f, embedCenterMode: e.target.value }))}>
+                {['X,Y', 'Y,X', '-X,Y', 'X,-Y', 'Y,-X', '-Y,X'].map((m) => <option key={m} value={m}>{m}</option>)}
+              </select>
+            </label>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+              Zoom beim Verfolgen
+              <input type="number" step="0.5" className="input-control" style={{ padding: '6px 10px', width: 100 }} value={form?.embedFollowZoom ?? 3} onChange={(e) => setForm((f) => ({ ...f, embedFollowZoom: Number(e.target.value) }))} />
+            </label>
+            <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', maxWidth: 420 }}>
+              Liegt die Markierung beim Verfolgen nicht auf dem Spieler, eine andere Zuordnung wählen und erneut testen.
+            </span>
+          </div>
           <div><button className="btn btn-success btn-sm" onClick={saveBounds}><Save size={14} /> Speichern</button></div>
         </div>
       )}
 
       {mode === 'embed' && settings?.embedUrl ? (
         <div className="glass-panel" style={{ padding: 12 }}>
-          <iframe
-            src={settings.embedUrl}
-            title="Online-Karte"
-            style={{ width: '100%', height: 720, border: 0, borderRadius: 8 }}
-            loading="lazy"
-            allowFullScreen
-            referrerPolicy="strict-origin-when-cross-origin"
-            sandbox="allow-scripts allow-same-origin allow-popups"
-          />
+          <EmbedMap settings={settings} focus={focus} />
           <p style={{ margin: '6px 0 0', fontSize: 13 }}>
             {settings.embedCreditUrl ? <a href={settings.embedCreditUrl} target="_blank" rel="noreferrer">{settings.embedCredit || 'Kartenquelle'}</a> : settings.embedCredit}
-            <span style={{ color: 'var(--text-muted)' }}> · Spieler-Positionen gibt es in der Live-Ansicht.</span>
+            <span style={{ color: 'var(--text-muted)' }}>
+              {focus ? ' · Karte folgt dem Spieler (alle 10 s). Nach eigenem Verschieben stimmt die Markierung nicht mehr – Spieler erneut anklicken.' : ' · Spieler oben anklicken, um die Karte auf ihn zu zentrieren.'}
+            </span>
           </p>
         </div>
       ) : (
